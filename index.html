@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>미니 홈런 더비</title>
+    <style>
+        body { background: #2e7d32; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; color: white; font-family: sans-serif; overflow: hidden; }
+        #gameCanvas { background: #4caf50; border: 5px solid #ffffff; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.3); cursor: pointer; }
+        .info { margin-top: 10px; text-align: center; }
+        h1 { margin: 5px; text-shadow: 2px 2px #1b5e20; }
+    </style>
+</head>
+<body>
+
+<h1>⚾ 미니 홈런 더비</h1>
+<canvas id="gameCanvas" width="500" height="400"></canvas>
+<div class="info">
+    <p>공이 <b>노란색 원(타격존)</b>에 왔을 때 클릭하세요!</p>
+    <h2 id="scoreDisplay">점수: 0 | 스트라이크: 0</h2>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+
+    let score = 0;
+    let strikes = 0;
+    let ball = { x: 250, y: 100, radius: 5, speed: 3, active: false };
+    const hitZone = { x: 250, y: 350, radius: 35 }; // 타격 존
+    let gameState = 'READY'; // READY, PLAYING, GAMEOVER
+    let feedback = "";
+    let feedbackColor = "white";
+
+    function draw() {
+        // 배경 그리기
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 야구장 라인
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(250, 400); ctx.lineTo(0, 150);
+        ctx.moveTo(250, 400); ctx.lineTo(500, 150);
+        ctx.stroke();
+
+        // 타격존 (노란 원)
+        ctx.beginPath();
+        ctx.arc(hitZone.x, hitZone.y, hitZone.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 235, 59, 0.5)";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // 공 그리기
+        if (ball.active) {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = "white";
+            ctx.fill();
+            ctx.closePath();
+            
+            ball.y += ball.speed;
+            ball.radius += 0.15; // 다가올수록 커짐
+
+            if (ball.y > canvas.height) {
+                miss();
+            }
+        }
+
+        // 메시지 출력
+        ctx.fillStyle = feedbackColor;
+        ctx.font = "bold 30px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(feedback, 250, 200);
+
+        if (gameState === 'READY') {
+            ctx.fillStyle = "white";
+            ctx.font = "20px Arial";
+            ctx.fillText("클릭해서 공을 던지세요!", 250, 250);
+        } else if (gameState === 'GAMEOVER') {
+            ctx.fillStyle = "red";
+            ctx.fillText("게임 오버! 다시 하려면 클릭", 250, 250);
+        }
+
+        requestAnimationFrame(draw);
+    }
+
+    function throwBall() {
+        if (gameState === 'GAMEOVER') {
+            score = 0; strikes = 0; updateScore();
+        }
+        gameState = 'PLAYING';
+        ball.x = 250;
+        ball.y = 80;
+        ball.radius = 5;
+        ball.speed = 4 + (score * 0.2); // 점수 높을수록 빨라짐
+        ball.active = true;
+        feedback = "";
+    }
+
+    function swing() {
+        if (gameState !== 'PLAYING' || !ball.active) {
+            throwBall();
+            return;
+        }
+
+        const dist = Math.abs(ball.y - hitZone.y);
+
+        if (dist < 20) {
+            hit("⚾ HOME RUN!!", "#ffeb3b", 3);
+        } else if (dist < 40) {
+            hit("⚾ HIT!", "#ffffff", 1);
+        } else {
+            miss();
+        }
+    }
+
+    function hit(msg, color, points) {
+        feedback = msg;
+        feedbackColor = color;
+        score += points;
+        ball.active = false;
+        updateScore();
+        setTimeout(throwBall, 1000);
+    }
+
+    function miss() {
+        feedback = "❌ STRIKE!";
+        feedbackColor = "#ff5252";
+        strikes++;
+        ball.active = false;
+        updateScore();
+        if (strikes >= 3) {
+            gameState = 'GAMEOVER';
+        } else {
+            setTimeout(throwBall, 1000);
+        }
+    }
+
+    function updateScore() {
+        scoreDisplay.innerText = `점수: ${score} | 스트라이크: ${strikes}`;
+    }
+
+    canvas.addEventListener('mousedown', swing);
+    window.addEventListener('keydown', (e) => { if(e.code === 'Space') swing(); });
+
+    draw();
+</script>
+
+</body>
+</html>
